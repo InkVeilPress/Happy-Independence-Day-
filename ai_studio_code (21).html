@@ -1,0 +1,245 @@
+<!DOCTYPE html> 
+<html lang="en"> 
+<head> 
+ <meta charset="UTF-8"> 
+ <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+ <title>Modern 3D Web Game</title> 
+ <style> 
+ /* CSS Styling */ 
+ :root { 
+ --primary-color: #007bff; 
+ --secondary-color: #6c757d; 
+ --bg-color: #f8f9fa; 
+ --highlight-color: #28a745; 
+ } 
+
+ body { 
+ font-family: sans-serif; 
+ margin: 0; 
+ overflow: hidden; 
+ background-color: var(--bg-color); 
+ } 
+
+ #gameCanvas { 
+ display: block; 
+ } 
+
+ #uiOverlay { 
+ position: absolute; 
+ top: 10px; 
+ left: 10px; 
+ z-index: 1; 
+ } 
+
+ #menuOverlay { 
+ position: absolute; 
+ top: 0; 
+ left: -100%; 
+ width: 100%; 
+ height: 100%; 
+ background-color: rgba(0, 0, 0, 0.8); 
+ transition: left 0.4s ease; 
+ z-index: 2; 
+ } 
+
+ #menuOverlay.active { 
+ left: 0; 
+ } 
+
+ .menu-content { 
+ position: relative; 
+ width: 80%; 
+ max-width: 400px; 
+ margin: 10% auto; 
+ padding: 20px; 
+ background-color: var(--bg-color); 
+ border-radius: 8px; 
+ text-align: center; 
+ } 
+
+ .outline-btn { 
+ border: 2px solid var(--primary-color); 
+ background: transparent; 
+ border-radius: 8px; 
+ padding: 0.6em 1.2em; 
+ transition: all 0.3s ease; 
+ cursor: pointer; 
+ } 
+
+ .outline-btn:hover, 
+ .outline-btn:focus { 
+ transform: scale(1.05); 
+ border-color: var(--highlight-color); 
+ transition-duration: 0.2s; 
+ } 
+ </style> 
+</head> 
+<body> 
+
+ <canvas id="gameCanvas"></canvas> 
+ <div id="uiOverlay"> 
+ <svg width="200" height="100"> 
+ <rect id="healthBar" x="10" y="10" width="150" height="20" fill="green" /> 
+ <text id="score" x="10" y="50" font-family="Verdana" font-size="20" fill="white">Score: 0</text> 
+ </svg> 
+ </div> 
+
+ <div id="menuOverlay"> 
+ <div class="menu-content"> 
+ <h2>Settings</h2> 
+ <button class="outline-btn" id="closeMenuBtn">Close</button> 
+ </div> 
+ </div> 
+
+ <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js"></script> 
+ <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js"></script> 
+ <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js"></script> 
+ <script type="module"> 
+ // JavaScript and Three.js 
+ import * as THREE from 'https://cdn.skypack.dev/three@0.132.2'; 
+ import { GLTFLoader } from 'https://cdn.skypack.dev/three@0.132.2/examples/jsm/loaders/GLTFLoader.js'; 
+
+ // Firebase Configuration 
+ const firebaseConfig = { 
+ apiKey: "YOUR_API_KEY", 
+ authDomain: "YOUR_AUTH_DOMAIN", 
+ databaseURL: "YOUR_DATABASE_URL", 
+ projectId: "YOUR_PROJECT_ID", 
+ storageBucket: "YOUR_STORAGE_BUCKET", 
+ messagingSenderId: "YOUR_MESSAGING_SENDER_ID", 
+ appId: "YOUR_APP_ID" 
+ }; 
+
+ firebase.initializeApp(firebaseConfig); 
+ const auth = firebase.auth(); 
+ const database = firebase.database(); 
+
+ // Three.js Scene Setup 
+ const scene = new THREE.Scene(); 
+ const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000); 
+ const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gameCanvas') }); 
+ renderer.setSize(window.innerWidth, window.innerHeight); 
+ renderer.shadowMap.enabled = true; [22] 
+
+ // Lighting 
+ const ambientLight = new THREE.AmbientLight(0x404040); 
+ scene.add(ambientLight); 
+ const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5); 
+ directionalLight.position.set(5, 10, 7.5); 
+ directionalLight.castShadow = true; [22, 40] 
+ scene.add(directionalLight); 
+
+ // Animated Model 
+ const loader = new GLTFLoader(); 
+ let model; 
+ loader.load('data:application/octet-stream;base64,YOUR_BASE64_ENCODED_MODEL', function (gltf) { 
+ model = gltf.scene; 
+ model.traverse(function (node) { 
+ if (node.isMesh) { node.castShadow = true; } 
+ }); 
+ scene.add(model); 
+ }); 
+
+ // Game Loop 
+ function animate() { 
+ requestAnimationFrame(animate); 
+ renderer.render(scene, camera); 
+ } 
+ animate(); 
+
+ // UI and Menu Interaction 
+ const menuOverlay = document.getElementById('menuOverlay'); 
+ const closeMenuBtn = document.getElementById('closeMenuBtn'); 
+
+ // Placeholder for a button to open the menu 
+ // document.getElementById('openMenuBtn').addEventListener('click', () => { 
+ //  menuOverlay.classList.add('active'); 
+ // }); 
+
+ closeMenuBtn.addEventListener('click', () => { 
+ menuOverlay.classList.remove('active'); 
+ }); 
+
+ // High Score Persistence 
+ function saveScore(name, score) { 
+ fetch(window.location.href, { 
+ method: 'POST', 
+ headers: { 
+ 'Content-Type': 'application/json', 
+ }, 
+ body: JSON.stringify({ action: 'save', name, score }), 
+ }) 
+ .then(response => response.json()) 
+ .then(data => console.log(data)); 
+ } 
+
+ function getScores() { 
+ fetch(window.location.href, { 
+ method: 'POST', 
+ headers: { 
+ 'Content-Type': 'application/json', 
+ }, 
+ body: JSON.stringify({ action: 'get' }), 
+ }) 
+ .then(response => response.json()) 
+ .then(data => console.log(data)); 
+ } 
+
+ // Controls 
+ function handleTouch(event) { 
+ // Implement touch controls 
+ } 
+ window.addEventListener('touchstart', handleTouch); 
+
+ function handleKeyboard(event) { 
+ // Implement keyboard controls 
+ } 
+ window.addEventListener('keydown', handleKeyboard); 
+
+ </script> 
+ <?php 
+ // PHP Backend 
+ if ($_SERVER['REQUEST_METHOD'] === 'POST') { 
+ $input = json_decode(file_get_contents('php://input'), true); 
+ $action = $input['action']; 
+
+ $servername = "localhost"; 
+ $username = "your_username"; 
+ $password = "your_password"; 
+ $dbname = "your_dbname"; 
+
+ // Create connection 
+ $conn = new mysqli($servername, $username, $password, $dbname); 
+
+ // Check connection 
+ if ($conn->connect_error) { 
+ die("Connection failed: " . $conn->connect_error); 
+ } 
+
+ if ($action === 'save') { 
+ $name = $conn->real_escape_string($input['name']); 
+ $score = intval($input['score']); 
+ $sql = "INSERT INTO high_scores (name, score) VALUES ('$name', $score)"; 
+ if ($conn->query($sql) === TRUE) { 
+ echo json_encode(['status' => 'success']); 
+ } else { 
+ echo json_encode(['status' => 'error', 'message' => $conn->error]); 
+ } 
+ } elseif ($action === 'get') { 
+ $sql = "SELECT name, score FROM high_scores ORDER BY score DESC LIMIT 10"; 
+ $result = $conn->query($sql); 
+ $scores = []; 
+ if ($result->num_rows > 0) { 
+ while($row = $result->fetch_assoc()) { 
+ $scores[] = $row; 
+ } 
+ } 
+ echo json_encode($scores); 
+ } 
+
+ $conn->close(); 
+ exit; 
+ } 
+ ?> 
+</body> 
+</html>
